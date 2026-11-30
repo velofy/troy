@@ -53,10 +53,12 @@ independently checked. Lines marked `CHECK` are things only you can confirm.
 - Public. Python. 32 commits, 2026-07-03 to 2026-07-26 (still active). 1 star.
 - Multi-file parser across PDF, PPTX, XLSX and CSV with scoring.
 
-### kestrel  (anishfyi/kestrel)
-- Public. Shell. 24 commits, 2026-07-09 to 2026-07-23.
-- Fans one coding task across multiple AI agents in parallel, each in an
-  isolated git worktree, then a judge agent compares the results and picks.
+### Dexter  (https://dexter.velofy.co/)
+- **Proprietary** to Velofy. The source is private and access is by
+  invitation, per dexter.velofy.co.
+- A terminal coding agent and multi-agent harness. The model hands independent
+  work to parallel subagents, each in a live tmux pane, on any model, cloud or
+  local.
 
 ### centauri  (anishfyi/centauri)
 - **Private.** Shell. v0.2.0. 25 commits, 2026-07-03 to 2026-07-07.
@@ -118,8 +120,8 @@ independently checked. Lines marked `CHECK` are things only you can confirm.
 - 40+ personal repositories, with the current wave of developer tooling
   concentrated in June and July 2026.
 - Ships across Rust, TypeScript, Python, Kotlin, Swift and Shell.
-- A consistent thesis runs through Summit.js, experentia, ui-atlas, centauri,
-  trove and kestrel: **build tools whose primary user is an AI agent, not a
+- A consistent thesis runs through Summit.js, experentia, ui-atlas, centauri
+  and trove: **build tools whose primary user is an AI agent, not a
   human.** Machine-readable contracts, `AGENTS.md` files, `llms.txt` discovery,
   and formats designed to be read by a model on the first pass.
 - Releases are tagged and CI-driven, with signed artifacts for Android.
