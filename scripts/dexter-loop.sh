@@ -268,6 +268,12 @@ while :; do
   fails=0; heal=""
 
   if [ "$(git rev-parse HEAD)" != "$(git rev-parse origin/main)" ]; then
+    git fetch -q origin
+    if ! git merge-base --is-ancestor origin/main HEAD; then
+      log "main moved on the remote during the session; rebasing onto it"
+      git rebase -q origin/main || { git rebase --abort 2>/dev/null; stop "could not rebase the session's commits onto origin/main"; }
+      scripts/gate.sh > "$STATE/gate-$n-rebased.log" 2>&1 || stop "scripts/gate.sh fails after rebasing onto origin/main"
+    fi
     scan_outgoing || stop "the outgoing commits did not pass the secret and size scan; nothing was pushed"
     git push -q origin main || stop "push to main failed"
     pushed="$(git rev-parse HEAD)"

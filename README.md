@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/logo.svg" alt="" width="72" height="72">
+  <img src="assets/brand/troy-mark-192.webp" alt="" width="96" height="96">
 </p>
 
 <h1 align="center">troy</h1>
@@ -7,9 +7,13 @@
 <p align="center">A browser an agent can actually read and drive.</p>
 
 <p align="center">
-  <a href="https://anishfyi.com/troy/">anishfyi.com/troy</a>
+  <a href="https://troy.velofy.co/">troy.velofy.co</a>
+  &nbsp;·&nbsp;
+  <a href="https://velofy.co/troy/">docs</a>
   &nbsp;·&nbsp;
   <a href="https://github.com/velofy/troy/releases/latest">download</a>
+  &nbsp;·&nbsp;
+  <a href="ROADMAP.md">roadmap</a>
   &nbsp;·&nbsp;
   <a href="docs/PRD.md">PRD</a>
   &nbsp;·&nbsp;
@@ -41,11 +45,40 @@ automating are behind a login, so the fresh browser is the wrong browser. Troy
 inverts that: you browse in it, and an agent joins the session you already have.
 
 > **Status.** The browser is real, installable, and tested on macOS, Windows and
-> Linux. The live reading pipeline now settles the page, extracts visible DOM
-> structure, finds regions the DOM cannot explain, and fuses the result. A real
-> OCR backend is not wired in yet, so pixel-only regions are reported honestly
-> as untranscribed instead of being silently omitted. See
-> [What is not built](#what-is-not-built).
+> Linux. The latest release is v1.1. The live reading pipeline settles the page,
+> extracts visible DOM structure, finds regions the DOM cannot explain, and fuses
+> the result. macOS release builds read those regions with Apple Vision; on
+> Windows and Linux they are reported honestly as unread instead of being
+> silently omitted. See [What is not built](#what-is-not-built) and
+> [Where Troy is going](#where-troy-is-going).
+
+## Where Troy is going
+
+Troy is being rewritten as a native browser. The plan is in [`GOAL.md`](GOAL.md)
+and [`ROADMAP.md`](ROADMAP.md); the rules for anyone, person or agent, working
+here are in [`AGENTS.md`](AGENTS.md).
+
+- **Now, on the current build (v1.2.0).** Nothing a person or a website can see
+  says "Electron"; the peacock becomes the app icon; an eval suite scores Troy on
+  what an agent does in it (read, find, click, fill, refuse) and gates releases;
+  speed baselines are recorded.
+- **The native build (v2).** The shell is rewritten in Rust on Chromium, ported
+  piece by piece against the tests that exist. The agent socket contract does not
+  change, and no refusal is weakened.
+- **Speed.** The native build has to start sooner, read sooner and hold less
+  memory than the build it replaces. The budgets live in the eval gate.
+- **troy-advanced.** Troy and [troy-advanced](https://github.com/anishfyi/troy-advanced),
+  the terminal browser, speak one agent socket contract. A conformance suite
+  checks both, and the `troy` command drives either.
+
+v2.0.0 ships only when the native build meets or beats the current build on every
+gate, with refusal correctness at 100%. Until then the build you download is the
+one described below.
+
+The roadmap is worked by [Dexter](https://dexter.velofy.co/), one item per
+session, through `scripts/dexter-loop.sh`. Each item has a gate. The loop runs
+`scripts/gate.sh`, pushes, waits for CI on macOS, Windows and Linux, and opens a
+`FIX` item first whenever CI is red.
 
 ## Install
 
@@ -185,8 +218,9 @@ percentile frame misses budget, or if any frame stalls past 100ms.
 The live tab already runs the settle, extract, cover, transcribe, and fuse
 pipeline. The remaining reading and action gaps are narrower:
 
-- Apple Vision on macOS and Tesseract elsewhere behind the existing OCR
-  interface. Until then, pixel-only regions are marked untranscribed.
+- Tesseract on Windows and Linux behind the existing OCR interface. macOS
+  release builds already use Apple Vision. Until then, pixel-only regions on
+  Windows and Linux are marked unread.
 - A packaged `troy read <url>` executable. Developers can already run
   `node scripts/read.mjs [--url <url>] [--json]` from a checkout.
 - The verified action layer ported from `scripts/*.mjs` to TypeScript.
@@ -197,8 +231,8 @@ its full intended shape. Sections that still call the whole pipeline planned
 are historical and should not override the running code in `src/read/` and
 `src/browser/readPort.js`.
 
-Also deliberately absent for now: omnibox suggestions, bookmarks, find-in-page,
-context menus, tab reordering, and any browser engine other than Chromium.
+Also deliberately absent for now: omnibox suggestions, find-in-page, context
+menus, tab reordering, auto-update, and any browser engine other than Chromium.
 
 **Remember history** on the new tab page is real: turn it on and visits are
 recorded to `history.json` in the profile, newest first, capped at 500.
@@ -218,7 +252,9 @@ and nothing else.
 ```sh
 npm install
 npm run browser     # open the window
-npm test            # 127 tests, 36 of them driving a real Electron process
+npm test            # the full suite; several files drive a real app window
+npm run test:quiet  # the files that open no window
+scripts/gate.sh     # typecheck, lint and the quiet tests: run it before a commit
 npm run lint
 npm run typecheck   # also type-checks the JavaScript, via checkJs
 npm run smoke       # start the packaged build and prove it opens
@@ -243,8 +279,9 @@ in Spotlight; `npm run dist:*` clears it first.
 
 Troy, for the walls and the long patient siege, not for the horse. That reading
 points at malware, which is the wrong association for something whose whole job
-is to be honest about what a page contains. The mark is an aperture between two
-crop marks: the thing that sees the page.
+is to be honest about what a page contains. The mark is a peacock: a square cut
+from a halftone plate in the set "20 Indian halftone backgrounds", which its
+author shared for use in projects.
 
 ## License
 

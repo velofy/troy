@@ -35,7 +35,7 @@ The loop inserts a `FIX` item here when CI fails on `main`. A `FIX` item comes b
       Gate: `npm run eval` passes on the Electron build with refusal correctness at 100%; `eval/gate.json` holds the thresholds; CI runs the eval on macOS. blocked-by: A1
 - [ ] A5. Speed baseline for the Electron build: cold start to first window, to the agent socket answering `/health`, and to the first full read; tab open; memory with 1, 8 and 16 tabs; frames per second of the chrome under the sixteen-tab stress run. `npm run bench:all` writes `eval/baseline-electron.json` with the machine and OS it ran on.
       Gate: the baseline file is committed with the command that produced it; the eval scorecard prints it. blocked-by: A4
-- [ ] A6. Release v1.2.0. Bump the version, write the changelog entry for A2 to A5 (facts only), make `release.yml` mark any tag that contains a hyphen as a pre-release, and write `v1.2.0` into `ship/NEXT`.
+- [ ] A6. Release v1.2.0. Bump the version, write the changelog entry for A2 to A5 (facts only), bring `README.md` up to date with what the release contains (check every claim against the code), make `release.yml` mark any tag that contains a hyphen as a pre-release, and write `v1.2.0` into `ship/NEXT`.
       Gate: `scripts/gate.sh` and `npm run eval` pass; `ship/NEXT` holds exactly the tag. blocked-by: A2, A3, A5
 
 ## Phase N: the native browser (Rust, in `native/`)
