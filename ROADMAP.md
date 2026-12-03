@@ -15,6 +15,8 @@ Rules for autonomous workers:
 The loop inserts a `FIX` item here when CI fails on `main`. A `FIX` item comes before everything else.
 
 <!-- loop: fixes go below this line -->
+- [ ] FIX1. CI failed on main at 4fe27d9 (run 47094109156). Make it green without weakening a test or a refusal. Read the failure with `gh run view 47094109156 --log-failed`.
+      Gate: the cause is fixed, `scripts/gate.sh` passes, and the Done line says what broke.
 
 ## Phase A: what can ship now (Electron build, v1.2.0)
 
