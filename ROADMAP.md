@@ -15,8 +15,9 @@ Rules for autonomous workers:
 The loop inserts a `FIX` item here when CI fails on `main`. A `FIX` item comes before everything else.
 
 <!-- loop: fixes go below this line -->
-- [ ] FIX1. CI failed on main at 4fe27d9 (run 47094109156). Make it green without weakening a test or a refusal. Read the failure with `gh run view 47094109156 --log-failed`.
+- [x] FIX1. CI failed on main at 4fe27d9 (run 47094109156). Make it green without weakening a test or a refusal. Read the failure with `gh run view 47094109156 --log-failed`.
       Gate: the cause is fixed, `scripts/gate.sh` passes, and the Done line says what broke.
+      Done: fixed both CI failures from run 47094109156 (commit `9e0f4e4`). First, on `windows-latest`, `path.resolve('/etc/shadow')` prepended the drive letter (`D:/etc/shadow`), bypassing the `/^\/etc\/shadow$/i` and `/^\/etc\/passwd$/i` patterns in `src/agent/policy.js` so `validateUploadFiles` returned a missing-file error without `blocked: true`; updated both patterns to accept an optional Windows drive prefix, exported `blockedUploadReason`, and added Windows drive-prefixed test cases in `test/agent-policy.test.ts`. Second, on `macos-latest`, the runner display `workArea` height is 677px, so macOS clamped `BrowserWindow.setContentSize(1000, 700)` to 1000x677 while Troy laid out the tab view accurately at 1000x589 (677 - 88) and `test/browser.test.ts` timed out waiting for 1000x612; updated the layout test to pick an explicit resize target inside the display work area and assert both `contentBounds` and the tab view bounds match it. Verified with `scripts/gate.sh` (exit 0; 28 test files, 331 tests passed) and `TROY_LAUNCH=hidden npx vitest run test/browser.test.ts -t "lays the page out"` (1 passed).
 
 ## Phase A: what can ship now (Electron build, v1.2.0)
 
