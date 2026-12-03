@@ -174,23 +174,32 @@ describe('the window', () => {
   })
 
   it('lays the page out below the chrome and across the full window', async () => {
-    // Set an explicit size rather than trusting the window manager's initial
-    // placement: on headless and CI displays the window is reconfigured after
-    // creation, so asserting on whatever the first placement happens to be
-    // races the environment. The invariant under test is the app's own: when
-    // the window's content area changes, the page view follows it.
-    await app.evaluate(({ BrowserWindow }, size) => {
-      BrowserWindow.getAllWindows()[0]?.setContentSize(size.width, size.height)
-    }, { width: 1000, height: 700 })
+    // Set an explicit size that fits inside the current display work area
+    // rather than trusting the window manager's initial placement or picking a
+    // size taller than a CI display (macOS CI runners have a 677px workArea
+    // height and clamp a 700px window to 677px). The invariant under test is
+    // the app's own: when the window's content area changes, the page view
+    // follows it.
+    const target = await app.evaluate(({ BrowserWindow, screen }) => {
+      const w = BrowserWindow.getAllWindows()[0]
+      if (!w) throw new Error('no browser window')
+      const workArea = screen.getDisplayMatching(w.getBounds()).workAreaSize
+      const width = Math.max(520, Math.min(960, workArea.width - 40))
+      const height = Math.max(400, Math.min(600, workArea.height - 60))
+      w.setContentSize(width, height)
+      return { width, height }
+    })
     const snap = await until(
-      (s) => activeTab(s).bounds.width === 1000 && activeTab(s).bounds.height === 700 - 88,
+      (s) => activeTab(s).bounds.width === target.width && activeTab(s).bounds.height === target.height - 88,
       'the page view to follow the window\u2019s new content size',
     )
     const tab = activeTab(snap)
+    expect(snap.contentBounds?.width).toBe(target.width)
+    expect(snap.contentBounds?.height).toBe(target.height)
     expect(tab.bounds.y).toBe(88)
     expect(tab.bounds.x).toBe(0)
-    expect(tab.bounds.width).toBe(1000)
-    expect(tab.bounds.height).toBe(700 - 88)
+    expect(tab.bounds.width).toBe(target.width)
+    expect(tab.bounds.height).toBe(target.height - 88)
     expect(tab.visible).toBe(true)
   })
 })

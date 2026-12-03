@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { authorizeAction, exactOrigin, originAllowed, sensitiveElementReason, validateUploadFiles } from '../src/agent/policy.js'
+import { authorizeAction, blockedUploadReason, exactOrigin, originAllowed, sensitiveElementReason, validateUploadFiles } from '../src/agent/policy.js'
 
 const allowed = new Set(['https://example.com', 'http://localhost:3000'])
 
@@ -262,6 +262,17 @@ describe('validateUploadFiles', () => {
         expect(res.ok, `expected ${p} to be blocked`).toBe(false)
         if (!res.ok) expect(res.blocked, `expected ${p} blocked=true`).toBe(true)
       }
+
+      // Windows drive-prefixed paths produced by path.resolve('/etc/shadow') on win32
+      for (const winPath of [
+        'C:\\etc\\shadow',
+        'D:\\etc\\passwd',
+        '\\\\?\\C:\\etc\\shadow',
+        '\\\\.\\D:\\etc\\passwd',
+      ]) {
+        expect(blockedUploadReason(winPath), `expected ${winPath} to be blocked`).toMatch(/refusing to upload sensitive path/i)
+      }
+      expect(blockedUploadReason('C:\\Users\\runner\\etc\\shadow')).toBeNull()
 
       // Symlink to a sensitive file is also blocked via realpathSync
       const envFile = path.join(tmpDir, '.env')

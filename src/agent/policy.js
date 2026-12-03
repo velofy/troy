@@ -13,8 +13,8 @@ const BLOCKED_UPLOAD_PATTERNS = [
   { pattern: /(^|\/)\.gnupg(\/|$)/i, label: 'GnuPG directory' },
   { pattern: /(^|\/)\.kube(\/|$)/i, label: 'Kubernetes config directory' },
   { pattern: /(^|\/)\.config\/gcloud(\/|$)/i, label: 'GCloud config directory' },
-  { pattern: /^\/etc\/shadow$/i, label: '/etc/shadow' },
-  { pattern: /^\/etc\/passwd$/i, label: '/etc/passwd' },
+  { pattern: /^(?:(?:\/\/[?.]\/)?[a-z]:)?\/etc\/shadow$/i, label: '/etc/shadow' },
+  { pattern: /^(?:(?:\/\/[?.]\/)?[a-z]:)?\/etc\/passwd$/i, label: '/etc/passwd' },
   { pattern: /(^|\/)\.env(\.[^/]*)?$/i, label: '.env file' },
   { pattern: /(^|\/)id_(rsa|ed25519|ecdsa|dsa)(\.[^/]*)?$/i, label: 'SSH private key' },
   { pattern: /(^|\/)agent-endpoint\.json$/i, label: 'Troy agent endpoint token file' },
@@ -37,7 +37,7 @@ function toPosixPath(p) {
  * @param {string} filePath
  * @returns {string | null}
  */
-function blockedUploadReason(filePath) {
+export function blockedUploadReason(filePath) {
   const normalized = toPosixPath(filePath)
   for (const { pattern, label } of BLOCKED_UPLOAD_PATTERNS) {
     if (pattern.test(normalized)) {
