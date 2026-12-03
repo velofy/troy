@@ -9,3 +9,8 @@ release/
 .vision-build/
 build/voice/
 build/ocr/
+# State of scripts/dexter-loop.sh: logs, counters, session output
+.dexter-loop/
+# The native build: downloaded engines and build output
+native/target/
+native/.engine/
