@@ -40,12 +40,12 @@ describe.skipIf(!hasPgrep)('the stale-browser kill pattern', () => {
   const base = `${prefix}/helium`
   const metaProfile = `${prefix}/.apply-fill/work+1(a)[2]{3}|alt`
   const dotSibling = `${prefix}/Xapply-fill/work+1(a)[2]{3}|alt`
-  // A shell whose argv carries the profile flag as a positional (the script
-  // itself is just a sleep), which is the shape of --user-data-dir sitting
-  // in a browser's command line, without depending on which coreutils a
-  // machine happens to ship.
+  // A Node process whose argv carries the profile flag at the end (the script
+  // itself just idles), which is the shape of --user-data-dir sitting in a
+  // browser's command line. Spawning Node directly avoids shells (like /bin/sh
+  // on macOS) that exec-optimize a single command and drop positional args.
   const fake = (profile: string) =>
-    spawn('sh', ['-c', 'sleep 30', 'sh', `--user-data-dir=${profile}`])
+    spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30_000)', '--', `--user-data-dir=${profile}`])
   const exact = fake(base)
   const longer = fake(`${base}-2`)
   const meta = fake(metaProfile)

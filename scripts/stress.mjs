@@ -32,6 +32,7 @@ const flag = (name, fallback) => {
 
 const TABS = flag('tabs', 12)
 const SECONDS = flag('seconds', 6)
+const HIDDEN = args.includes('--hidden') || process.env.TROY_LAUNCH === 'hidden'
 
 /** One 60fps frame. */
 const FRAME_MS = 1000 / 60
@@ -116,7 +117,11 @@ let failed = false
 
 try {
   app = await electron.launch({
-    args: [path.join(root, 'src', 'browser', 'main.js'), `--user-data-dir=${userDataDir}`],
+    args: [
+      path.join(root, 'src', 'browser', 'main.js'),
+      `--user-data-dir=${userDataDir}`,
+      ...(HIDDEN ? ['--hidden'] : []),
+    ],
     env: { ...process.env, TROY_TEST: '1' },
   })
   const chrome = await app.firstWindow()

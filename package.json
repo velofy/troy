@@ -12,6 +12,7 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
+    "test:quiet": "vitest run --config vitest.quiet.config.ts",
     "lint": "eslint src test",
     "browser": "electron src/browser/main.js",
     "icons": "node scripts/icons.mjs",

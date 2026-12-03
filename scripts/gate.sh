@@ -10,16 +10,19 @@ if [ ! -d node_modules ]; then
   npm ci --no-audit --no-fund
 fi
 
+if ! node -e "import('playwright').then(async ({ chromium }) => { const { existsSync } = await import('node:fs'); process.exit(existsSync(chromium.executablePath()) ? 0 : 1); })" 2>/dev/null; then
+  echo "gate: fetching Playwright chromium for headless tests"
+  npx playwright install chromium
+fi
+
 echo "gate: typecheck"
 npm run --silent typecheck
 
 echo "gate: lint"
 npm run --silent lint
 
-if npm run 2>/dev/null | grep -q '^  test:quiet$'; then
-  echo "gate: quiet tests"
-  npm run --silent test:quiet
-fi
+echo "gate: quiet tests"
+npm run --silent test:quiet
 
 if [ -f native/Cargo.toml ]; then
   echo "gate: cargo fmt, clippy, test"

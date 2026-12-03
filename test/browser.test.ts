@@ -1,13 +1,13 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { _electron as electron, type ElectronApplication, type Page } from 'playwright'
+import type { ElectronApplication, Page } from 'playwright'
 import { mkdtemp, rm, readFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { createServer } from 'node:net'
 import type { AddressInfo } from 'node:net'
 import http from 'node:http'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { serveFixtures, SLOW_FAIL_MS, SLOW_PAGE_MS } from './server.js'
+import { launchTroy } from './app-launch.js'
 import type { TroyBridge } from '../src/browser/bridge.js'
 
 // These tests run without the DOM lib, because everything else in the
@@ -40,8 +40,6 @@ declare const document: {
  * those go through the TROY_TEST snapshot hook in the main process. Nothing
  * asserts on internals a user could not eventually notice.
  */
-
-const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..')
 
 type TabInfo = {
   id: number
@@ -90,9 +88,9 @@ beforeAll(async () => {
   fixtures = await serveFixtures()
   deadUrl = `http://127.0.0.1:${await findClosedPort()}/`
   userDataDir = await mkdtemp(path.join(tmpdir(), 'troy-test-'))
-  app = await electron.launch({
-    args: [path.join(root, 'src', 'browser', 'main.js'), `--user-data-dir=${userDataDir}`],
-    env: { ...process.env, TROY_TEST: '1' },
+  app = await launchTroy({
+    userDataDir,
+    hidden: process.env.TROY_LAUNCH === 'hidden',
   })
   chrome = await app.firstWindow()
   await chrome.waitForSelector('.tab', { timeout: 20_000 })
@@ -991,11 +989,11 @@ describe('launch mode', () => {
   async function launchWith(extraArgs: string[]): Promise<{ app: ElectronApplication; dir: string }> {
     const dir = await mkdtemp(path.join(tmpdir(), 'troy-launch-'))
     // Assertions are about argv, so an ambient TROY_LAUNCH must not leak in.
-    const env = { ...process.env, TROY_TEST: '1' } as Record<string, string>
-    delete env.TROY_LAUNCH
-    const launched = await electron.launch({
-      args: [path.join(root, 'src', 'browser', 'main.js'), `--user-data-dir=${dir}`, ...extraArgs],
-      env,
+    const launched = await launchTroy({
+      userDataDir: dir,
+      extraArgs,
+      hidden: false,
+      env: { TROY_LAUNCH: undefined },
     })
     return { app: launched, dir }
   }

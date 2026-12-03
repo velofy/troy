@@ -156,6 +156,11 @@ if (launchMode === 'hidden') {
   // would quietly break the read pipeline's screenshots. Keep them painting.
   app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
   app.commandLine.appendSwitch('disable-renderer-backgrounding')
+  // On macOS, keep a hidden launch out of the Dock and Cmd-Tab switcher until
+  // something explicitly shows the window.
+  if (process.platform === 'darwin' && app.dock) {
+    app.dock.hide()
+  }
 }
 
 /**
@@ -1737,6 +1742,7 @@ if (!hasSingleInstanceLock) {
   app.quit()
 } else {
   app.on('second-instance', (_event, argv) => {
+    if (process.platform === 'darwin' && app.dock) void app.dock.show()
     if (win && !win.isDestroyed()) {
       if (win.isMinimized()) win.restore()
       win.show()
@@ -1865,6 +1871,7 @@ if (!hasSingleInstanceLock) {
           selectTab,
           focusTab: (id) => {
             if (win && !win.isDestroyed()) {
+              if (process.platform === 'darwin' && app.dock) void app.dock.show()
               if (win.isMinimized()) win.restore()
               win.show()
               win.focus()
@@ -1910,6 +1917,7 @@ if (!hasSingleInstanceLock) {
     if (process.platform !== 'darwin') app.quit()
   })
   app.on('activate', () => {
+    if (process.platform === 'darwin' && app.dock) void app.dock.show()
     if (BrowserWindow.getAllWindows().length === 0) {
       createWindow()
     } else if (win && !win.isDestroyed() && !win.isVisible()) {

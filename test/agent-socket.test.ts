@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { _electron as electron, type ElectronApplication } from 'playwright'
+import type { ElectronApplication } from 'playwright'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { readFileSync, existsSync } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -8,6 +8,7 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { launchTroy } from './app-launch.js'
 
 /**
  * The agent socket end to end: a real Electron process, the real endpoint
@@ -158,9 +159,9 @@ beforeAll(async () => {
   await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', () => resolve()))
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
 
-  app = await electron.launch({
-    args: [path.join(root, 'src', 'browser', 'main.js'), `--user-data-dir=${dir}`, '--agent'],
-    env: { ...process.env, TROY_TEST: '1' },
+  app = await launchTroy({
+    userDataDir: dir,
+    extraArgs: ['--agent'],
   })
   // Prevent Playwright's test harness from auto-dismissing JS dialogs on tabs
   // so Troy's own CDP Page.javascriptDialogOpening handler owns them cleanly.

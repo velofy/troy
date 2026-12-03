@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll } from 'vitest'
-import { _electron as electron, chromium, type ElectronApplication, type Page } from 'playwright'
+import { chromium, type ElectronApplication, type Page } from 'playwright'
 import type { Browser } from 'playwright'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -10,6 +10,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { serveFixtures } from './server.js'
+import { launchTroy } from './app-launch.js'
 import { endpointFile, readEndpoint } from '../src/browser/endpoint.js'
 
 /**
@@ -45,13 +46,9 @@ beforeAll(async () => {
   fixtures = await serveFixtures()
   cdpPort = await freePort()
   userDataDir = await mkdtemp(path.join(tmpdir(), 'troy-bridge-'))
-  app = await electron.launch({
-    args: [
-      path.join(root, 'src', 'browser', 'main.js'),
-      `--user-data-dir=${userDataDir}`,
-      `--cdp-port=${cdpPort}`,
-    ],
-    env: { ...process.env, TROY_TEST: '1' },
+  app = await launchTroy({
+    userDataDir,
+    extraArgs: [`--cdp-port=${cdpPort}`],
   })
   chrome = await app.firstWindow()
   await chrome.waitForSelector('.tab', { timeout: 20_000 })
@@ -166,9 +163,9 @@ describe('the bridge when it was not asked for', () => {
   it('opens no debugging port by default', async () => {
     const port = await freePort()
     const dir = await mkdtemp(path.join(tmpdir(), 'troy-noport-'))
-    const plain = await electron.launch({
-      args: [path.join(root, 'src', 'browser', 'main.js'), `--user-data-dir=${dir}`],
-      env: { ...process.env, TROY_TEST: '1', TROY_CDP_PORT: '' },
+    const plain = await launchTroy({
+      userDataDir: dir,
+      env: { TROY_CDP_PORT: '' },
     })
     try {
       await (await plain.firstWindow()).waitForSelector('.tab', { timeout: 20_000 })

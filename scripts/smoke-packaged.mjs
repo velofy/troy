@@ -38,8 +38,11 @@ const CANDIDATES = {
   linux: ['release/linux-unpacked/troy'],
 }
 
+const cliArgs = process.argv.slice(2)
+const hiddenLaunch = cliArgs.includes('--hidden') || process.env.TROY_LAUNCH === 'hidden'
+
 function findExecutable() {
-  const given = process.argv[2]
+  const given = cliArgs.find((arg) => !arg.startsWith('--'))
   if (given) return path.isAbsolute(given) ? given : path.join(root, given)
   for (const candidate of CANDIDATES[process.platform] ?? []) {
     const full = path.join(root, candidate)
@@ -108,7 +111,11 @@ console.log(`smoke: launching ${path.relative(root, executable)}`)
 const fixture = await serveOnce()
 let app
 try {
-  app = await electron.launch({ executablePath: executable, args: [], timeout: TIMEOUT })
+  app = await electron.launch({
+    executablePath: executable,
+    args: hiddenLaunch ? ['--hidden'] : [],
+    timeout: TIMEOUT,
+  })
   const chrome = await app.firstWindow({ timeout: TIMEOUT })
 
   await chrome.waitForSelector('.tab', { timeout: TIMEOUT })
