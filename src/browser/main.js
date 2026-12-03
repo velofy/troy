@@ -360,11 +360,24 @@ function createTab(url = NEW_TAB_URL) {
   }
 
   wc.on('did-navigate', (_event, navigatedTo) => {
-    // Chromium lands here after a blocked location.href assignment. Go back
-    // rather than leaving the tab on an empty placeholder page.
-    if (navigatedTo === 'about:blank#blocked' && wc.navigationHistory.canGoBack()) {
-      wc.navigationHistory.goBack()
-      return
+    // Chromium lands here after a blocked page-initiated navigation (such as
+    // location.href = 'about:config'). Restore the page the tab was on rather
+    // than leaving it stranded on Chromium's placeholder.
+    if (navigatedTo === 'about:blank#blocked') {
+      const prevIndex = wc.navigationHistory.getActiveIndex() - 1
+      const prevEntry = prevIndex >= 0 ? wc.navigationHistory.getEntryAtIndex(prevIndex) : null
+      if (prevEntry && (!tab.pending || prevEntry.url === tab.pending) && wc.navigationHistory.canGoBack()) {
+        wc.navigationHistory.goBack()
+        return
+      }
+      if (tab.pending && tab.pending !== 'about:blank#blocked' && isNavigableUrl(tab.pending)) {
+        void loadInTab(tab, tab.pending)
+        return
+      }
+      if (wc.navigationHistory.canGoBack()) {
+        wc.navigationHistory.goBack()
+        return
+      }
     }
     if (!navigatedTo.startsWith(ERROR_PAGE)) {
       tab.failed = null

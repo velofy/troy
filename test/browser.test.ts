@@ -231,17 +231,81 @@ describe('the omnibox', () => {
 
   it('refuses about:config from a page navigation the same way the omnibox would', async () => {
     await resetToOneTab()
-    await omnibox(`${fixtures.url}/article.html`)
-    await until((s) => activeTab(s).url.endsWith('/article.html'), 'the article')
+    const articleUrl = `${fixtures.url}/article.html`
+    await omnibox(articleUrl)
+    await until(
+      (s) => activeTab(s).url === articleUrl && activeTab(s).title.includes('article'),
+      'the article',
+    )
 
-    await app.evaluate(({ webContents }, target) => {
-      const page = webContents.getAllWebContents().find((w) => w.getURL() === target)
-      return page?.executeJavaScript(`location.href = 'about:config'`, true)
-    }, `${fixtures.url}/article.html`)
+    // Chromium rewrites a page-initiated navigation to about:config into
+    // about:blank#blocked and commits it, and Troy recovers back to the page
+    // in did-navigate. Wait for that recovery to settle rather than sampling
+    // after a fixed 400ms sleep, which raced the goBack() navigation on slow
+    // macOS CI runners.
+    for (const script of [`location.href = 'about:config'`, `location.replace('about:config')`]) {
+      const committed = await app.evaluate(
+        async ({ webContents }, { target, code }) => {
+          const page = webContents.getAllWebContents().find((w) => w.getURL() === target)
+          if (!page) throw new Error(`no page at ${target}`)
 
-    await new Promise((resolve) => setTimeout(resolve, 400))
-    const snap = await snapshot()
-    expect(activeTab(snap).url).toBe(`${fixtures.url}/article.html`)
+          const seen: string[] = []
+          let sawActivity = false
+          let sawBlocked = false
+          let settled = false
+          let timer: ReturnType<typeof setTimeout> | null = null
+          let finish!: () => void
+          const done = new Promise<void>((resolve) => {
+            finish = () => {
+              if (settled) return
+              settled = true
+              resolve()
+            }
+          })
+
+          const resetTimer = (ms: number) => {
+            if (timer) clearTimeout(timer)
+            timer = setTimeout(finish, ms)
+          }
+
+          const onStart = (details: { isMainFrame: boolean; url: string }) => {
+            if (!details.isMainFrame) return
+            if (details.url === 'about:blank#blocked' || sawBlocked) {
+              sawActivity = true
+              resetTimer(10_000)
+            }
+          }
+          const onNav = (_event: unknown, url: string) => {
+            seen.push(url)
+            sawActivity = true
+            if (url === 'about:blank#blocked') {
+              sawBlocked = true
+              resetTimer(10_000)
+              return
+            }
+            finish()
+          }
+
+          page.on('did-start-navigation', onStart)
+          page.on('did-navigate', onNav)
+          try {
+            await page.executeJavaScript(code, true)
+            if (!settled && !sawActivity) resetTimer(500)
+            await done
+          } finally {
+            if (timer) clearTimeout(timer)
+            page.off('did-start-navigation', onStart)
+            page.off('did-navigate', onNav)
+          }
+          return seen
+        },
+        { target: articleUrl, code: script },
+      )
+
+      expect(committed).not.toContain('about:config')
+      const snap = await snapshot()
+      expect(activeTab(snap).url).toBe(articleUrl)
+    }
   })
 
   // Asserts the search was issued, not that Google answered. Reaching the
