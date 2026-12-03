@@ -10,6 +10,13 @@
 #   6. waits for CI on that commit
 #   7. if ship/NEXT names a tag and CI is green, tags it; the release workflow builds and publishes
 #
+# A person uses this machine. Nothing the loop or a session starts may show a window or a Dock icon:
+#   - TROY_NO_APP=1 makes the test helper refuse to launch the app
+#   - the electron package resolves to a stub that says why and exits (ELECTRON_OVERRIDE_DIST_PATH)
+#   - ELECTRON_RUN_AS_NODE=1 makes a real Electron binary that is started anyway run as plain Node
+#   - open and osascript resolve to stubs that refuse
+#   - a watchdog stops, within a second, any app bundle that runs from this repository and any Dock app a session starts
+#
 # Guards, all overridable from the environment:
 #   TROY_LOOP_MODEL            google/gemini-4-neon   the model every session runs on
 #   TROY_LOOP_THINKING         high
@@ -21,7 +28,8 @@
 #   scripts/dexter-loop.sh --once     one item
 #   scripts/dexter-loop.sh --dry-run  print the item and the prompt, start nothing
 #
-# To pause from anywhere:  touch ~/.dexter/agent/PAUSE     To resume: remove it and start the script again.
+# To pause from anywhere:  touch ~/.dexter/agent/PAUSE     A running session stops within ten seconds and its work
+# goes to git stash. To resume: remove the file and start the script again.
 # State and logs: .dexter-loop/ (ignored by Git).
 set -u
 
@@ -48,6 +56,64 @@ touch "$STATE/sessions.tsv"
 
 log() { printf '%s %s\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$*" | tee -a "$STATE/loop.log"; }
 stop() { log "STOP: $*"; printf '%s\n' "$*" > "$STATE/STOPPED"; exit "${2:-1}"; }
+
+# No app on this machine: stubs for the launchers, and the environment every session and gate run inherits.
+NO_LAUNCH="$STATE/no-launch"
+mkdir -p "$NO_LAUNCH/Electron.app/Contents/MacOS" "$NO_LAUNCH/bin"
+for stub in "$NO_LAUNCH/Electron.app/Contents/MacOS/Electron" "$NO_LAUNCH/bin/open" "$NO_LAUNCH/bin/osascript"; do
+  printf '%s\n' '#!/bin/sh' \
+    'echo "blocked: nothing with a window or a Dock icon starts on this machine (AGENTS.md rule 6). Put the check in the CI-only suite." >&2' \
+    'exit 86' > "$stub"
+  chmod +x "$stub"
+done
+export TROY_NO_APP=1 ELECTRON_RUN_AS_NODE=1 ELECTRON_OVERRIDE_DIST_PATH="$NO_LAUNCH" PATH="$NO_LAUNCH/bin:$PATH"
+
+LOOP_PID=$$
+SESSION_PID=""
+
+descends_from_loop() {  # $1 = pid. True when this loop is one of its ancestors.
+  local p="$1" hops=0
+  while [ "$hops" -lt 24 ]; do
+    [ "$p" = "$LOOP_PID" ] && return 0
+    p="$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')"
+    case "$p" in ''|0|1) return 1 ;; esac
+    hops=$((hops + 1))
+  done
+  return 1
+}
+
+# The backstop. Once a second: stop any executable that runs from an app bundle inside this repository (Electron, a
+# packaged Troy, a native build), and any app macOS lists as a Dock app that this loop started. It never touches an app
+# the loop did not start. It ends when the loop ends.
+watchdog() {
+  local pid exe
+  while kill -0 "$LOOP_PID" 2>/dev/null; do
+    ps -axo pid=,comm= | while read -r pid exe; do
+      case "$exe" in
+        "$ROOT"/*.app/Contents/*)
+          kill -KILL "$pid" 2>/dev/null && printf '%s watchdog: stopped %s (pid %s)\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$exe" "$pid" >> "$STATE/loop.log" ;;
+      esac
+    done
+    lsappinfo list 2>/dev/null | sed -n 's/^ *pid = \([0-9][0-9]*\) .*type="Foreground".*/\1/p' | while read -r pid; do
+      if descends_from_loop "$pid"; then
+        exe="$(ps -o comm= -p "$pid" 2>/dev/null)"
+        kill -KILL "$pid" 2>/dev/null && printf '%s watchdog: stopped a Dock app a session started: %s (pid %s)\n' "$(date '+%Y-%m-%d %H:%M:%S')" "$exe" "$pid" >> "$STATE/loop.log"
+      fi
+    done
+    sleep 1
+  done
+}
+
+# When the loop ends for any reason, its session and its watchdog end with it.
+cleanup() {
+  if [ -n "$SESSION_PID" ]; then pkill -TERM -P "$SESSION_PID" 2>/dev/null; kill -TERM "$SESSION_PID" 2>/dev/null; fi
+  [ -n "${WATCHDOG_PID:-}" ] && kill "$WATCHDOG_PID" 2>/dev/null
+  return 0
+}
+trap cleanup EXIT
+trap 'exit 129' HUP
+trap 'exit 130' INT
+trap 'exit 143' TERM
 
 # The first unchecked item whose blocked-by items are all ticked, with its indented lines. Prints "<id>\t<text>".
 next_item() {
@@ -165,6 +231,11 @@ Rules:
 3. Do NOT push, tag or open pull requests. The loop does that after you finish.
 4. If you find uncommitted changes you did not make, stop immediately without changing anything.
 5. If the item is blocked or cannot be finished this session, stop and say why. Do not tick the box.
+6. A person is working on this machine. NEVER start the app, Electron, a packaged or native build, a headed browser or
+   anything else with a window or a Dock icon here, hidden or not, by any route: npm test, npm run browser, smoke,
+   stress, eval, npx electron, open, osascript, or a script of your own. Launching is blocked in this environment and
+   a watchdog stops what gets through. A check that needs a running app goes in the CI-only suite: write it, finish
+   the item, and the loop reads the CI result. Run only scripts/gate.sh, npm run test:quiet, cargo and headless tools.
 EOF
 }
 
@@ -172,15 +243,26 @@ run_session() {  # $1 = prompt, $2 = log file. Returns the session's exit code, 
   local pid waited=0 limit=$((SESSION_MINUTES * 60))
   dexter -p --model "$MODEL" --thinking "$THINKING" "$1" < /dev/null > "$2" 2>&1 &
   pid=$!
+  SESSION_PID="$pid"
   while kill -0 "$pid" 2>/dev/null; do
     sleep 10; waited=$((waited + 10))
+    if [ -f "$PAUSE" ]; then
+      log "PAUSE file present; stopping the running session"
+      pkill -TERM -P "$pid" 2>/dev/null; kill -TERM "$pid" 2>/dev/null; sleep 5; kill -KILL "$pid" 2>/dev/null
+      SESSION_PID=""
+      return 125
+    fi
     if [ "$waited" -ge "$limit" ]; then
       log "session passed $SESSION_MINUTES minutes; stopping it"
       pkill -TERM -P "$pid" 2>/dev/null; kill -TERM "$pid" 2>/dev/null; sleep 5; kill -KILL "$pid" 2>/dev/null
+      SESSION_PID=""
       return 124
     fi
   done
   wait "$pid"
+  local code=$?
+  SESSION_PID=""
+  return "$code"
 }
 
 ship_if_asked() {  # after CI is green on HEAD
@@ -207,7 +289,12 @@ ran=0
 last_item=""
 fails=0
 heal=""
-log "loop start: model $MODEL, thinking $THINKING, at most $PER_HOUR sessions an hour and $MAX_SESSIONS in this run"
+WATCHDOG_PID=""
+if [ "$DRY" -eq 0 ]; then
+  watchdog &
+  WATCHDOG_PID=$!
+fi
+log "loop start: model $MODEL, thinking $THINKING, at most $PER_HOUR sessions an hour and $MAX_SESSIONS in this run; app launches are blocked"
 
 while :; do
   [ -f "$PAUSE" ] && stop "PAUSE file present ($PAUSE)" 0

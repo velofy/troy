@@ -21,6 +21,9 @@ export function canLaunchElectron(
   platform: NodeJS.Platform = process.platform,
   env: NodeJS.ProcessEnv = process.env,
 ): boolean {
+  // TROY_NO_APP=1 means a person is using this machine, so nothing with a window or a Dock icon may start.
+  // scripts/gate.sh and scripts/dexter-loop.sh set it. Hidden is not enough: a hidden app can still reach the Dock.
+  if (env.TROY_NO_APP === '1') return false
   if (platform !== 'linux') return true
   return Boolean(env.DISPLAY || env.WAYLAND_DISPLAY)
 }
@@ -63,5 +66,10 @@ export function troyLaunchConfig(
 }
 
 export function launchTroy(options: LaunchTroyOptions): Promise<ElectronApplication> {
+  if (!canLaunchElectron()) {
+    return Promise.reject(
+      new Error('Troy is not started on this machine (TROY_NO_APP=1 or no display). Tests that need the app run in CI.'),
+    )
+  }
   return electron.launch(troyLaunchConfig(options))
 }

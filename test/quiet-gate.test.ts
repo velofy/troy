@@ -78,4 +78,21 @@ describe('hidden app launch helper', () => {
     expect(canLaunchElectron('linux', { DISPLAY: ':99' })).toBe(true)
     expect(canLaunchElectron('linux', { WAYLAND_DISPLAY: 'wayland-0' })).toBe(true)
   })
+
+  it('never launches where TROY_NO_APP=1, on any platform', () => {
+    expect(canLaunchElectron('darwin', { TROY_NO_APP: '1' })).toBe(false)
+    expect(canLaunchElectron('win32', { TROY_NO_APP: '1' })).toBe(false)
+    expect(canLaunchElectron('linux', { TROY_NO_APP: '1', DISPLAY: ':99' })).toBe(false)
+  })
+
+  it('sets the no-app guard in the gate and in the loop', () => {
+    const gate = fs.readFileSync(path.join(root, 'scripts', 'gate.sh'), 'utf8')
+    const loop = fs.readFileSync(path.join(root, 'scripts', 'dexter-loop.sh'), 'utf8')
+    for (const script of [gate, loop]) {
+      expect(script).toContain('TROY_NO_APP=1')
+      expect(script).toContain('ELECTRON_RUN_AS_NODE=1')
+    }
+    expect(loop).toContain('ELECTRON_OVERRIDE_DIST_PATH')
+    expect(loop).toContain('watchdog')
+  })
 })

@@ -1,9 +1,14 @@
 #!/usr/bin/env bash
-# The check a worker runs before every commit. It must pass, and it must not open a visible window or take focus:
-# a person is using this machine. The full suite (npm test) runs in CI on macOS, Windows and Linux after a push.
+# The check a worker runs before every commit. It must pass, and it must start nothing with a window or a Dock icon:
+# a person is using this machine. Hidden is not enough, so the app is never started here.
+# The full suite (npm test) runs in CI on macOS, Windows and Linux after a push.
 # Roadmap items add their own checks here as they land (the quiet test subset, cargo, the eval).
 set -euo pipefail
 cd "$(dirname "$0")/.."
+
+# No app here. TROY_NO_APP makes the test helper refuse to launch. ELECTRON_RUN_AS_NODE makes an Electron binary that
+# is started anyway behave as plain Node: no window, no Dock icon.
+export TROY_NO_APP=1 ELECTRON_RUN_AS_NODE=1
 
 if [ ! -d node_modules ]; then
   echo "gate: installing dependencies (npm ci)"
