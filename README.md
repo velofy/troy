@@ -67,8 +67,7 @@ here are in [`AGENTS.md`](AGENTS.md).
   change, and no refusal is weakened.
 - **Speed.** The native build has to start sooner, read sooner and hold less
   memory than the build it replaces. The budgets live in the eval gate.
-- **troy-advanced.** Troy and [troy-advanced](https://github.com/anishfyi/troy-advanced),
-  the terminal browser, speak one agent socket contract. A conformance suite
+- **troy-advanced.** Troy and troy-advanced, the terminal browser, speak one agent socket contract. A conformance suite
   checks both, and the `troy` command drives either.
 
 v2.0.0 ships only when the native build meets or beats the current build on every
@@ -82,11 +81,7 @@ session, through `scripts/dexter-loop.sh`. Each item has a gate. The loop runs
 
 ## Install
 
-```sh
-brew install --cask anishfyi/tap/troy
-```
-
-Or take a file directly:
+Take the file for your system:
 
 | | |
 |---|---|
@@ -97,8 +92,7 @@ Or take a file directly:
 
 Troy is ad-hoc signed but not notarised, and there are no plans to be. Downloaded
 by hand that costs you one gesture on first launch: Control-click then Open on
-macOS, or More info then Run anyway on Windows. The Homebrew cask clears the
-quarantine flag for you, so installing that way costs nothing. Ad-hoc signing is
+macOS, or More info then Run anyway on Windows. Ad-hoc signing is
 not cosmetic: without it, Apple silicon refuses to launch the app at all and
 reports it as damaged.
 
@@ -286,3 +280,5 @@ author shared for use in projects.
 ## License
 
 MIT
+
+Made by [Velofy](https://velofy.co/). Co-founder: [Anish Kr Singh](https://anishfyi.com/).
